@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FinServe Demo (ACDL + XDM)</title>
+  <style>
+    body { font-family: Arial; margin:0; }
+    nav { background:#0a2540; padding:10px; color:white; }
+    nav a { color:white; margin:10px; text-decoration:none; }
+    .container { padding:20px; }
+    input, select { display:block; margin:10px 0; padding:8px; width:300px; }
+    button { padding:10px 15px; background:#0070f3; color:white; border:none; }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="#home">Home</a>
+  <a href="#credit">Credit Cards</a>
+  <a href="#loans">Home Loans</a>
+  <a href="#insurance">Insurance</a>
+  <a href="#login">Login</a>
+</nav>
+
+<div class="container" id="app"></div>
+
+<script>
+/***********************
+ * ACDL + XDM STRUCTURE
+ ***********************/
+window.adobeDataLayer = window.adobeDataLayer || [];
+
+function pushToDataLayer(eventName, payload = {}) {
+  const baseEvent = {
+    event: eventName,
+    _xdm: {
+      eventType: eventName,
+      timestamp: new Date().toISOString(),
+      web: {
+        webPageDetails: {
+          URL: window.location.href,
+          name: location.hash.replace('#','') || 'home'
+        },
+        webReferrer: {
+          URL: document.referrer || ''
+        }
+      },
+      device: {
+        screenHeight: window.innerHeight,
+        screenWidth: window.innerWidth
+      },
+      environment: {
+        type: 'browser'
+      },
+      identityMap: {
+        ECID: [{ id: localStorage.getItem('ecid') || 'anonymous', primary: true }]
+      },
+      commerce: {},
+      productListItems: [],
+      ...payload
+    }
+  };
+
+  console.log('ACDL Event:', baseEvent);
+  window.adobeDataLayer.push(baseEvent);
+}
+
+/***********************
+ * RENDERING
+ ***********************/
+const app = document.getElementById('app');
+
+function render(page) {
+  const currentPage = page || 'home';
+
+  // Page View Event
+  pushToDataLayer('web.webPageDetails.pageViews', {
+    web: {
+      webPageDetails: {
+        name: currentPage
+      }
+    }
+  });
+
+  if(currentPage === 'home') {
+    app.innerHTML = `<h1>Welcome to FinServe</h1>
+      <form id="newsletter">
+        <h3>Newsletter Signup</h3>
+        <input id="newsEmail" placeholder="Email" required />
+        <button>Subscribe</button>
+      </form>`;
+
+    document.getElementById('newsletter').addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      pushToDataLayer('web.formFilledOut', {
+        web: {
+          webInteraction: {
+            name: 'newsletter_signup',
+            type: 'form'
+          }
+        },
+        identityMap: {
+          email: [{ id: document.getElementById('newsEmail').value }]
+        }
+      });
+    });
+  }
+
+  if(currentPage === 'credit') {
+    app.innerHTML = `<h1>Credit Cards</h1>
+      <form id="lead">
+        <input id="name" placeholder="Name" required />
+        <input id="email" placeholder="Email" required />
+        <select id="cardType">
+          <option>Rewards Card</option>
+          <option>Low Interest</option>
+        </select>
+        <button>Apply</button>
+      </form>`;
+
+    document.getElementById('lead').addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      pushToDataLayer('web.formFilledOut', {
+        web: {
+          webInteraction: {
+            name: 'credit_card_application',
+            type: 'form'
+          }
+        },
+        productListItems: [{
+          name: document.getElementById('cardType').value,
+          productType: 'credit_card'
+        }],
+        identityMap: {
+          email: [{ id: document.getElementById('email').value }]
+        }
+      });
+    });
+  }
+
+  if(currentPage === 'loans') {
+    app.innerHTML = `<h1>Home Loans</h1>
+      <form id="loan">
+        <input id="income" placeholder="Income" />
+        <input id="amount" placeholder="Loan Amount" />
+        <button>Submit</button>
+      </form>`;
+
+    document.getElementById('loan').addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      pushToDataLayer('web.formFilledOut', {
+        web: {
+          webInteraction: {
+            name: 'home_loan_application',
+            type: 'form'
+          }
+        },
+        commerce: {
+          loanApplication: {
+            amount: document.getElementById('amount').value
+          }
+        }
+      });
+    });
+  }
+
+  if(currentPage === 'insurance') {
+    app.innerHTML = `<h1>Insurance</h1>
+      <form id="insuranceForm">
+        <select id="insType">
+          <option>Home Insurance</option>
+          <option>Health Insurance</option>
+        </select>
+        <input id="insName" placeholder="Name" />
+        <button>Get Quote</button>
+      </form>`;
+
+    document.getElementById('insuranceForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      pushToDataLayer('web.formFilledOut', {
+        web: {
+          webInteraction: {
+            name: 'insurance_quote',
+            type: 'form'
+          }
+        },
+        productListItems: [{
+          name: document.getElementById('insType').value,
+          productType: 'insurance'
+        }]
+      });
+    });
+  }
+
+  if(currentPage === 'login') {
+    app.innerHTML = `<h1>Login</h1>
+      <input id="user" placeholder="Username" />
+      <input id="pass" type="password" placeholder="Password" />
+      <button onclick="login()">Login</button>`;
+  }
+}
+
+/***********************
+ * LOGIN + IDENTITY
+ ***********************/
+function login() {
+  const user = document.getElementById('user').value;
+  localStorage.setItem('user', user);
+
+  pushToDataLayer('web.webInteraction.linkClicks', {
+    web: {
+      webInteraction: {
+        name: 'login',
+        type: 'other'
+      }
+    },
+    identityMap: {
+      CRMID: [{ id: user, primary: true }]
+    }
+  });
+
+  alert('Logged in as ' + user);
+}
+
+/***********************
+ * ROUTING
+ ***********************/
+window.addEventListener('hashchange', () => {
+  render(location.hash.replace('#',''));
+});
+
+render('home');
+</script>
+
+</body>
+</html>
